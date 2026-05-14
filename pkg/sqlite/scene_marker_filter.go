@@ -167,26 +167,23 @@ func (qb *sceneMarkerFilterHandler) sceneTagsCriterionHandler(tags *models.Hiera
 
 func (qb *sceneMarkerFilterHandler) performersCriterionHandler(performers *models.MultiCriterionInput) criterionHandlerFunc {
 	h := joinedMultiCriterionHandlerBuilder{
-		primaryTable: sceneTable,
-		joinTable:    performersScenesTable,
+		primaryTable: sceneMarkerTable,
+		joinTable:    sceneMarkersPerformersTable,
 		joinAs:       "performers_join",
-		primaryFK:    sceneIDColumn,
+		primaryFK:    sceneMarkerIDColumn,
 		foreignFK:    performerIDColumn,
 
 		addJoinTable: func(f *filterBuilder) {
-			f.addLeftJoin(performersScenesTable, "performers_join", "performers_join.scene_id = scene_markers.scene_id")
+			f.addLeftJoin(sceneMarkersPerformersTable, "performers_join", "performers_join.scene_marker_id = scene_markers.id")
 		},
 	}
 
-	handler := h.handler(performers)
 	return func(ctx context.Context, f *filterBuilder) {
 		if performers == nil {
 			return
 		}
 
-		// Make sure scenes is included, otherwise excludes filter fails
-		qb.joinScenes(f)
-		handler(ctx, f)
+		h.handler(performers)(ctx, f)
 	}
 }
 

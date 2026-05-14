@@ -20,6 +20,10 @@ import isEqual from "lodash-es/isEqual";
 import { formikUtils } from "src/utils/form";
 import { yupFormikValidate } from "src/utils/yup";
 import { Tag, TagSelect } from "src/components/Tags/TagSelect";
+import {
+  Performer,
+  PerformerSelect,
+} from "src/components/Performers/PerformerSelect";
 
 interface ISceneMarkerForm {
   sceneID: string;
@@ -41,6 +45,7 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
 
   const [primaryTag, setPrimaryTag] = useState<Tag>();
   const [tags, setTags] = useState<Tag[]>([]);
+  const [performers, setPerformers] = useState<Performer[]>([]);
 
   const isNew = marker === undefined;
 
@@ -61,6 +66,7 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
       ),
     primary_tag_id: yup.string().required(),
     tag_ids: yup.array(yup.string().required()).defined(),
+    performer_ids: yup.array(yup.string().required()).defined(),
   });
 
   // useMemo to only run getPlayerPosition when the input marker actually changes
@@ -85,6 +91,7 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
           end_seconds: endSeconds,
           primary_tag_id: "",
           tag_ids: [],
+          performer_ids: [],
         };
       }
     }
@@ -95,6 +102,7 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
       end_seconds: marker?.end_seconds ?? null,
       primary_tag_id: marker?.primary_tag.id ?? "",
       tag_ids: marker?.tags.map((tag) => tag.id) ?? [],
+      performer_ids: marker?.performers.map((p) => p.id) ?? [],
     };
   }, [marker]);
 
@@ -120,6 +128,14 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
     );
   }
 
+  function onSetPerformers(items: Performer[]) {
+    setPerformers(items);
+    formik.setFieldValue(
+      "performer_ids",
+      items.map((item) => item.id)
+    );
+  }
+
   useEffect(() => {
     setPrimaryTag(
       marker?.primary_tag
@@ -138,6 +154,18 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
     );
   }, [marker?.tags]);
 
+  useEffect(() => {
+    setPerformers(
+      marker?.performers.map((p) => ({
+        ...p,
+        alias_list: [],
+        disambiguation: null,
+        birthdate: null,
+        death_date: null,
+      })) ?? []
+    );
+  }, [marker?.performers]);
+
   async function onSave(input: InputValues) {
     try {
       if (isNew) {
@@ -145,8 +173,8 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
           variables: {
             scene_id: sceneID,
             ...input,
-            // undefined means setting to null, not omitting the field
             end_seconds: input.end_seconds ?? null,
+            performer_ids: input.performer_ids,
           },
         });
       } else {
@@ -155,8 +183,8 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
             id: marker.id,
             scene_id: sceneID,
             ...input,
-            // undefined means setting to null, not omitting the field
             end_seconds: input.end_seconds ?? null,
+            performer_ids: input.performer_ids,
           },
         });
       }
@@ -290,6 +318,20 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
     return renderField("tag_ids", title, control, fullWidthProps);
   }
 
+  function renderPerformersField() {
+    const title = intl.formatMessage({ id: "performers" });
+    const control = (
+      <PerformerSelect
+        isMulti
+        onSelect={onSetPerformers}
+        values={performers}
+        hoverPlacement="right"
+      />
+    );
+
+    return renderField("performer_ids", title, control, fullWidthProps);
+  }
+
   return (
     <Form noValidate onSubmit={formik.handleSubmit}>
       <div className="form-container px-3">
@@ -298,6 +340,7 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
         {renderTimeField()}
         {renderEndTimeField()}
         {renderTagsField()}
+        {renderPerformersField()}
       </div>
       <div className="buttons-container px-3">
         <div className="d-flex">

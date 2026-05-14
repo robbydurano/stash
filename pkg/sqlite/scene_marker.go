@@ -16,9 +16,10 @@ import (
 )
 
 const (
-	sceneMarkerTable      = "scene_markers"
-	sceneMarkersTagsTable = "scene_markers_tags"
-	sceneMarkerIDColumn   = "scene_marker_id"
+	sceneMarkerTable            = "scene_markers"
+	sceneMarkersTagsTable       = "scene_markers_tags"
+	sceneMarkersPerformersTable = "scene_markers_performers"
+	sceneMarkerIDColumn         = "scene_marker_id"
 )
 
 const countSceneMarkersForTagQuery = `
@@ -89,8 +90,9 @@ func (r *sceneMarkerRowRecord) fromPartial(o models.SceneMarkerPartial) {
 type sceneMarkerRepositoryType struct {
 	repository
 
-	scenes repository
-	tags   joinRepository
+	scenes     repository
+	tags       joinRepository
+	performers joinRepository
 }
 
 var (
@@ -109,6 +111,13 @@ var (
 				idColumn:  sceneMarkerIDColumn,
 			},
 			fkColumn: tagIDColumn,
+		},
+		performers: joinRepository{
+			repository: repository{
+				tableName: sceneMarkersPerformersTable,
+				idColumn:  sceneMarkerIDColumn,
+			},
+			fkColumn: performerIDColumn,
 		},
 	}
 )
@@ -164,6 +173,12 @@ func (qb *SceneMarkerStore) UpdatePartial(ctx context.Context, id int, partial m
 	if partial.TagIDs != nil {
 		if err := sceneMarkersTagsTableMgr.modifyJoins(ctx, id, partial.TagIDs.IDs, partial.TagIDs.Mode); err != nil {
 			return nil, fmt.Errorf("modifying scene marker tags: %w", err)
+		}
+	}
+
+	if partial.PerformerIDs != nil {
+		if err := sceneMarkersPerformersTableMgr.modifyJoins(ctx, id, partial.PerformerIDs.IDs, partial.PerformerIDs.Mode); err != nil {
+			return nil, fmt.Errorf("modifying scene marker performers: %w", err)
 		}
 	}
 
@@ -456,8 +471,15 @@ func (qb *SceneMarkerStore) GetTagIDs(ctx context.Context, id int) ([]int, error
 }
 
 func (qb *SceneMarkerStore) UpdateTags(ctx context.Context, id int, tagIDs []int) error {
-	// Delete the existing joins and then create new ones
 	return sceneMarkerRepository.tags.replace(ctx, id, tagIDs)
+}
+
+func (qb *SceneMarkerStore) GetPerformerIDs(ctx context.Context, id int) ([]int, error) {
+	return sceneMarkerRepository.performers.getIDs(ctx, id)
+}
+
+func (qb *SceneMarkerStore) UpdatePerformers(ctx context.Context, id int, performerIDs []int) error {
+	return sceneMarkerRepository.performers.replace(ctx, id, performerIDs)
 }
 
 func (qb *SceneMarkerStore) Count(ctx context.Context) (int, error) {

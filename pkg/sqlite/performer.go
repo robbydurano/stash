@@ -530,6 +530,19 @@ func (qb *PerformerStore) FindByImageID(ctx context.Context, imageID int) ([]*mo
 	return ret, nil
 }
 
+func (qb *PerformerStore) FindBySceneMarkerID(ctx context.Context, sceneMarkerID int) ([]*models.Performer, error) {
+	sq := dialect.From(sceneMarkersPerformersJoinTable).Select(sceneMarkersPerformersJoinTable.Col(performerIDColumn)).Where(
+		sceneMarkersPerformersJoinTable.Col(sceneMarkerIDColumn).Eq(sceneMarkerID),
+	)
+	ret, err := qb.findBySubquery(ctx, sq)
+
+	if err != nil {
+		return nil, fmt.Errorf("getting performers for scene marker %d: %w", sceneMarkerID, err)
+	}
+
+	return ret, nil
+}
+
 func (qb *PerformerStore) FindByGalleryID(ctx context.Context, galleryID int) ([]*models.Performer, error) {
 	sq := dialect.From(performersGalleriesJoinTable).Select(performersGalleriesJoinTable.Col(performerIDColumn)).Where(
 		performersGalleriesJoinTable.Col(galleryIDColumn).Eq(galleryID),
