@@ -33,11 +33,16 @@ const SceneMarkerCardPopovers = PatchComponent(
   "SceneMarkerCard.Popovers",
   (props: ISceneMarkerCardProps) => {
     function maybeRenderPerformerPopoverButton() {
-      if (props.marker.scene.performers.length <= 0) return;
+      const markerPerformers = props.marker.performers.map((p) => p.performer);
+      const performers =
+        markerPerformers.length > 0
+          ? markerPerformers
+          : props.marker.scene.performers;
+      if (performers.length <= 0) return;
 
       return (
         <PerformerPopoverButton
-          performers={props.marker.scene.performers}
+          performers={performers}
           linkType="scene_marker"
         />
       );
