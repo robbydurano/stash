@@ -5,7 +5,7 @@ mutation SceneMarkerCreate(
   $scene_id: ID!
   $primary_tag_id: ID!
   $tag_ids: [ID!] = []
-  $performer_ids: [ID!] = []
+  $performers: [SceneMarkerPerformerInput!] = []
 ) {
   sceneMarkerCreate(
     input: {
@@ -15,7 +15,7 @@ mutation SceneMarkerCreate(
       scene_id: $scene_id
       primary_tag_id: $primary_tag_id
       tag_ids: $tag_ids
-      performer_ids: $performer_ids
+      performers: $performers
     }
   ) {
     ...SceneMarkerData
@@ -30,7 +30,7 @@ mutation SceneMarkerUpdate(
   $scene_id: ID!
   $primary_tag_id: ID!
   $tag_ids: [ID!] = []
-  $performer_ids: [ID!] = []
+  $performers: [SceneMarkerPerformerInput!] = []
 ) {
   sceneMarkerUpdate(
     input: {
@@ -41,7 +41,7 @@ mutation SceneMarkerUpdate(
       scene_id: $scene_id
       primary_tag_id: $primary_tag_id
       tag_ids: $tag_ids
-      performer_ids: $performer_ids
+      performers: $performers
     }
   ) {
     ...SceneMarkerData

@@ -22,9 +22,12 @@ fragment SceneMarkerData on SceneMarker {
   }
 
   performers {
-    id
-    name
-    image_path
+    performer {
+      id
+      name
+      image_path
+    }
+    role
   }
 }
 

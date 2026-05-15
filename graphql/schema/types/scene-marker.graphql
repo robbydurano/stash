@@ -1,3 +1,21 @@
+enum SceneMarkerPerformerRole {
+  GIVER
+  RECEIVER
+  WATCHER
+  SOLO
+  GROUP
+}
+
+type SceneMarkerPerformer {
+  performer: Performer!
+  role: SceneMarkerPerformerRole
+}
+
+input SceneMarkerPerformerInput {
+  performer_id: ID!
+  role: SceneMarkerPerformerRole
+}
+
 type SceneMarker {
   id: ID!
   scene: Scene!
@@ -8,7 +26,7 @@ type SceneMarker {
   end_seconds: Float
   primary_tag: Tag!
   tags: [Tag!]!
-  performers: [Performer!]!
+  performers: [SceneMarkerPerformer!]!
   created_at: Time!
   updated_at: Time!
 
@@ -29,7 +47,7 @@ input SceneMarkerCreateInput {
   scene_id: ID!
   primary_tag_id: ID!
   tag_ids: [ID!]
-  performer_ids: [ID!]
+  performers: [SceneMarkerPerformerInput!]
 }
 
 input SceneMarkerUpdateInput {
@@ -42,7 +60,7 @@ input SceneMarkerUpdateInput {
   scene_id: ID
   primary_tag_id: ID
   tag_ids: [ID!]
-  performer_ids: [ID!]
+  performers: [SceneMarkerPerformerInput!]
 }
 
 input BulkSceneMarkerUpdateInput {

@@ -176,8 +176,8 @@ func (qb *SceneMarkerStore) UpdatePartial(ctx context.Context, id int, partial m
 		}
 	}
 
-	if partial.PerformerIDs != nil {
-		if err := sceneMarkersPerformersTableMgr.modifyJoins(ctx, id, partial.PerformerIDs.IDs, partial.PerformerIDs.Mode); err != nil {
+	if partial.Performers != nil {
+		if err := qb.UpdatePerformers(ctx, id, *partial.Performers); err != nil {
 			return nil, fmt.Errorf("modifying scene marker performers: %w", err)
 		}
 	}
@@ -478,8 +478,51 @@ func (qb *SceneMarkerStore) GetPerformerIDs(ctx context.Context, id int) ([]int,
 	return sceneMarkerRepository.performers.getIDs(ctx, id)
 }
 
-func (qb *SceneMarkerStore) UpdatePerformers(ctx context.Context, id int, performerIDs []int) error {
-	return sceneMarkerRepository.performers.replace(ctx, id, performerIDs)
+func (qb *SceneMarkerStore) GetPerformerRoles(ctx context.Context, markerID int) ([]*models.SceneMarkerPerformer, error) {
+	type row struct {
+		PerformerID   int     `db:"performer_id"`
+		PerformerName string  `db:"performer_name"`
+		Role          *string `db:"role"`
+	}
+
+	q := `SELECT smp.performer_id, p.name AS performer_name, smp.role
+	      FROM scene_markers_performers smp
+	      JOIN performers p ON p.id = smp.performer_id
+	      WHERE smp.scene_marker_id = ?`
+	var rows []row
+	if err := dbWrapper.Select(ctx, &rows, q, markerID); err != nil {
+		return nil, err
+	}
+
+	ret := make([]*models.SceneMarkerPerformer, 0, len(rows))
+	for _, r := range rows {
+		entry := &models.SceneMarkerPerformer{
+			Performer: &models.Performer{ID: r.PerformerID, Name: r.PerformerName},
+		}
+		if r.Role != nil {
+			role := models.SceneMarkerPerformerRole(*r.Role)
+			entry.Role = &role
+		}
+		ret = append(ret, entry)
+	}
+	return ret, nil
+}
+
+func (qb *SceneMarkerStore) UpdatePerformers(ctx context.Context, markerID int, performers []models.SceneMarkerPerformerEntry) error {
+	if _, err := dbWrapper.Exec(ctx, `DELETE FROM scene_markers_performers WHERE scene_marker_id = ?`, markerID); err != nil {
+		return err
+	}
+	for _, p := range performers {
+		var role *string
+		if p.Role != nil {
+			s := string(*p.Role)
+			role = &s
+		}
+		if _, err := dbWrapper.Exec(ctx, `INSERT INTO scene_markers_performers (scene_marker_id, performer_id, role) VALUES (?, ?, ?)`, markerID, p.PerformerID, role); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (qb *SceneMarkerStore) Count(ctx context.Context) (int, error) {

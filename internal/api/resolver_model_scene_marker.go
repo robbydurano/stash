@@ -40,9 +40,9 @@ func (r *sceneMarkerResolver) Tags(ctx context.Context, obj *models.SceneMarker)
 	return ret, err
 }
 
-func (r *sceneMarkerResolver) Performers(ctx context.Context, obj *models.SceneMarker) (ret []*models.Performer, err error) {
+func (r *sceneMarkerResolver) Performers(ctx context.Context, obj *models.SceneMarker) (ret []*models.SceneMarkerPerformer, err error) {
 	if err := r.withReadTxn(ctx, func(ctx context.Context) error {
-		ret, err = r.repository.Performer.FindBySceneMarkerID(ctx, obj.ID)
+		ret, err = r.repository.SceneMarker.GetPerformerRoles(ctx, obj.ID)
 		return err
 	}); err != nil {
 		return nil, err

@@ -37,7 +37,7 @@ type SceneMarkerUpdater interface {
 	Update(ctx context.Context, updatedSceneMarker *SceneMarker) error
 	UpdatePartial(ctx context.Context, id int, updatedSceneMarker SceneMarkerPartial) (*SceneMarker, error)
 	UpdateTags(ctx context.Context, markerID int, tagIDs []int) error
-	UpdatePerformers(ctx context.Context, markerID int, performerIDs []int) error
+	UpdatePerformers(ctx context.Context, markerID int, performers []SceneMarkerPerformerEntry) error
 }
 
 // SceneMarkerDestroyer provides methods to destroy scene markers.
@@ -58,6 +58,8 @@ type SceneMarkerReader interface {
 
 	TagIDLoader
 	PerformerIDLoader
+
+	GetPerformerRoles(ctx context.Context, markerID int) ([]*SceneMarkerPerformer, error)
 
 	All(ctx context.Context) ([]*SceneMarker, error)
 	Wall(ctx context.Context, q *string) ([]*SceneMarker, error)

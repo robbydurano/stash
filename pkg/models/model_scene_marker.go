@@ -4,6 +4,27 @@ import (
 	"time"
 )
 
+type SceneMarkerPerformerRole string
+
+const (
+	SceneMarkerPerformerRoleGiver    SceneMarkerPerformerRole = "GIVER"
+	SceneMarkerPerformerRoleReceiver SceneMarkerPerformerRole = "RECEIVER"
+	SceneMarkerPerformerRoleWatcher  SceneMarkerPerformerRole = "WATCHER"
+	SceneMarkerPerformerRoleSolo     SceneMarkerPerformerRole = "SOLO"
+	SceneMarkerPerformerRoleGroup    SceneMarkerPerformerRole = "GROUP"
+)
+
+type SceneMarkerPerformer struct {
+	Performer *Performer
+	Role      *SceneMarkerPerformerRole
+}
+
+// SceneMarkerPerformerEntry is the internal representation used when creating/updating performer associations.
+type SceneMarkerPerformerEntry struct {
+	PerformerID int
+	Role        *SceneMarkerPerformerRole
+}
+
 type SceneMarker struct {
 	ID           int       `json:"id"`
 	Title        string    `json:"title"`
@@ -30,9 +51,9 @@ type SceneMarkerPartial struct {
 	Seconds      OptionalFloat64
 	EndSeconds   OptionalFloat64
 	PrimaryTagID OptionalInt
-	TagIDs        *UpdateIDs
-	PerformerIDs  *UpdateIDs
-	SceneID       OptionalInt
+	TagIDs     *UpdateIDs
+	Performers *[]SceneMarkerPerformerEntry
+	SceneID    OptionalInt
 	CreatedAt    OptionalTime
 	UpdatedAt    OptionalTime
 }

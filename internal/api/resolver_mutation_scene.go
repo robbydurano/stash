@@ -727,9 +727,9 @@ func (r *mutationResolver) SceneMarkerCreate(ctx context.Context, input SceneMar
 		return nil, fmt.Errorf("converting tag ids: %w", err)
 	}
 
-	performerIDs, err := stringslice.StringSliceToIntSlice(input.PerformerIds)
+	performerEntries, err := sceneMarkerPerformerInputsToEntries(input.Performers)
 	if err != nil {
-		return nil, fmt.Errorf("converting performer ids: %w", err)
+		return nil, err
 	}
 
 	if err := r.withTxn(ctx, func(ctx context.Context) error {
@@ -747,13 +747,30 @@ func (r *mutationResolver) SceneMarkerCreate(ctx context.Context, input SceneMar
 			return err
 		}
 
-		return qb.UpdatePerformers(ctx, newMarker.ID, performerIDs)
+		return qb.UpdatePerformers(ctx, newMarker.ID, performerEntries)
 	}); err != nil {
 		return nil, err
 	}
 
 	r.hookExecutor.ExecutePostHooks(ctx, newMarker.ID, hook.SceneMarkerCreatePost, input, nil)
 	return r.getSceneMarker(ctx, newMarker.ID)
+}
+
+func sceneMarkerPerformerInputsToEntries(inputs []*SceneMarkerPerformerInput) ([]models.SceneMarkerPerformerEntry, error) {
+	entries := make([]models.SceneMarkerPerformerEntry, 0, len(inputs))
+	for _, inp := range inputs {
+		id, err := strconv.Atoi(inp.PerformerID)
+		if err != nil {
+			return nil, fmt.Errorf("converting performer id %q: %w", inp.PerformerID, err)
+		}
+		entry := models.SceneMarkerPerformerEntry{PerformerID: id}
+		if inp.Role != nil {
+			role := models.SceneMarkerPerformerRole(*inp.Role)
+			entry.Role = &role
+		}
+		entries = append(entries, entry)
+	}
+	return entries, nil
 }
 
 func validateSceneMarkerEndSeconds(seconds, endSeconds float64) error {
@@ -804,12 +821,12 @@ func (r *mutationResolver) SceneMarkerUpdate(ctx context.Context, input SceneMar
 		}
 	}
 
-	var performerIDs []int
-	performerIdsIncluded := translator.hasField("performer_ids")
-	if input.PerformerIds != nil {
-		performerIDs, err = stringslice.StringSliceToIntSlice(input.PerformerIds)
+	var performerEntries []models.SceneMarkerPerformerEntry
+	performersIncluded := translator.hasField("performers")
+	if input.Performers != nil {
+		performerEntries, err = sceneMarkerPerformerInputsToEntries(input.Performers)
 		if err != nil {
-			return nil, fmt.Errorf("converting performer ids: %w", err)
+			return nil, err
 		}
 	}
 
@@ -886,8 +903,8 @@ func (r *mutationResolver) SceneMarkerUpdate(ctx context.Context, input SceneMar
 			}
 		}
 
-		if performerIdsIncluded {
-			if err := qb.UpdatePerformers(ctx, markerID, performerIDs); err != nil {
+		if performersIncluded {
+			if err := qb.UpdatePerformers(ctx, markerID, performerEntries); err != nil {
 				return err
 			}
 		}

@@ -25,6 +25,29 @@ import {
   PerformerSelect,
 } from "src/components/Performers/PerformerSelect";
 
+const ROLE_OPTIONS: Array<{ value: GQL.SceneMarkerPerformerRole; label: string }> = [
+  { value: GQL.SceneMarkerPerformerRole.Giver,    label: "Giver"    },
+  { value: GQL.SceneMarkerPerformerRole.Receiver, label: "Receiver" },
+  { value: GQL.SceneMarkerPerformerRole.Watcher,  label: "Watcher"  },
+  { value: GQL.SceneMarkerPerformerRole.Solo,     label: "Solo"     },
+  { value: GQL.SceneMarkerPerformerRole.Group,    label: "Group"    },
+];
+
+interface PerformerRoleEntry {
+  performer: Performer;
+  role: GQL.SceneMarkerPerformerRole | null;
+}
+
+function toSelectPerformer(p: Performer): Performer {
+  return {
+    ...p,
+    alias_list: p.alias_list ?? [],
+    disambiguation: p.disambiguation ?? null,
+    birthdate: p.birthdate ?? null,
+    death_date: p.death_date ?? null,
+  };
+}
+
 interface ISceneMarkerForm {
   sceneID: string;
   marker?: GQL.SceneMarkerDataFragment;
@@ -45,7 +68,7 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
 
   const [primaryTag, setPrimaryTag] = useState<Tag>();
   const [tags, setTags] = useState<Tag[]>([]);
-  const [performers, setPerformers] = useState<Performer[]>([]);
+  const [performerRoles, setPerformerRoles] = useState<PerformerRoleEntry[]>([]);
 
   const isNew = marker === undefined;
 
@@ -66,10 +89,16 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
       ),
     primary_tag_id: yup.string().required(),
     tag_ids: yup.array(yup.string().required()).defined(),
-    performer_ids: yup.array(yup.string().required()).defined(),
+    performers: yup
+      .array(
+        yup.object({
+          performer_id: yup.string().required(),
+          role: yup.string().nullable().defined(),
+        })
+      )
+      .defined(),
   });
 
-  // useMemo to only run getPlayerPosition when the input marker actually changes
   const initialValues = useMemo(() => {
     if (!marker) {
       const abLoopPlugin = getAbLoopPlugin();
@@ -91,7 +120,7 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
           end_seconds: endSeconds,
           primary_tag_id: "",
           tag_ids: [],
-          performer_ids: [],
+          performers: [],
         };
       }
     }
@@ -102,7 +131,11 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
       end_seconds: marker?.end_seconds ?? null,
       primary_tag_id: marker?.primary_tag.id ?? "",
       tag_ids: marker?.tags.map((tag) => tag.id) ?? [],
-      performer_ids: marker?.performers.map((p) => p.id) ?? [],
+      performers:
+        marker?.performers.map((p) => ({
+          performer_id: p.performer.id,
+          role: p.role ?? null,
+        })) ?? [],
     };
   }, [marker]);
 
@@ -128,13 +161,35 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
     );
   }
 
-  function onSetPerformers(items: Performer[]) {
-    setPerformers(items);
-    formik.setFieldValue(
-      "performer_ids",
-      items.map((item) => item.id)
+  function onSelectPerformers(items: Performer[]) {
+    setPerformerRoles((prev) => {
+      const existingMap = new Map(prev.map((pr) => [pr.performer.id, pr]));
+      return items.map((p) => existingMap.get(p.id) ?? { performer: p, role: null });
+    });
+  }
+
+  function onSetRole(
+    performerID: string,
+    role: GQL.SceneMarkerPerformerRole | null
+  ) {
+    setPerformerRoles((prev) =>
+      prev.map((pr) =>
+        pr.performer.id === performerID ? { ...pr, role } : pr
+      )
     );
   }
+
+  // Sync performerRoles → formik whenever it changes
+  useEffect(() => {
+    formik.setFieldValue(
+      "performers",
+      performerRoles.map((pr) => ({
+        performer_id: pr.performer.id,
+        role: pr.role,
+      }))
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [performerRoles]);
 
   useEffect(() => {
     setPrimaryTag(
@@ -155,18 +210,20 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
   }, [marker?.tags]);
 
   useEffect(() => {
-    setPerformers(
+    setPerformerRoles(
       marker?.performers.map((p) => ({
-        ...p,
-        alias_list: [],
-        disambiguation: null,
-        birthdate: null,
-        death_date: null,
+        performer: toSelectPerformer(p.performer as Performer),
+        role: p.role ?? null,
       })) ?? []
     );
   }, [marker?.performers]);
 
   async function onSave(input: InputValues) {
+    const performers = input.performers.map((p) => ({
+      performer_id: p.performer_id,
+      role: (p.role as GQL.SceneMarkerPerformerRole) ?? undefined,
+    }));
+
     try {
       if (isNew) {
         await sceneMarkerCreate({
@@ -174,7 +231,7 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
             scene_id: sceneID,
             ...input,
             end_seconds: input.end_seconds ?? null,
-            performer_ids: input.performer_ids,
+            performers,
           },
         });
       } else {
@@ -184,7 +241,7 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
             scene_id: sceneID,
             ...input,
             end_seconds: input.end_seconds ?? null,
-            performer_ids: input.performer_ids,
+            performers,
           },
         });
       }
@@ -208,24 +265,12 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
   }
 
   const splitProps = {
-    labelProps: {
-      column: true,
-      sm: 3,
-    },
-    fieldProps: {
-      sm: 9,
-    },
+    labelProps: { column: true, sm: 3 },
+    fieldProps:  { sm: 9 },
   };
   const fullWidthProps = {
-    labelProps: {
-      column: true,
-      sm: 3,
-      xl: 12,
-    },
-    fieldProps: {
-      sm: 9,
-      xl: 12,
-    },
+    labelProps: { column: true, sm: 3, xl: 12 },
+    fieldProps:  { sm: 9, xl: 12 },
   };
   const { renderField } = formikUtils(intl, formik, splitProps);
 
@@ -237,7 +282,6 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
         onChange={(v) => formik.setFieldValue("title", v)}
       />
     );
-
     return renderField("title", title, control);
   }
 
@@ -257,31 +301,25 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
         )}
       </>
     );
-
     return renderField("primary_tag_id", title, control);
   }
 
   function renderTimeField() {
     const { error } = formik.getFieldMeta("seconds");
-
     const title = intl.formatMessage({ id: "time" });
     const control = (
       <DurationInput
         value={formik.values.seconds}
         setValue={(v) => formik.setFieldValue("seconds", v)}
-        onReset={() =>
-          formik.setFieldValue("seconds", getPlayerPosition() ?? 0)
-        }
+        onReset={() => formik.setFieldValue("seconds", getPlayerPosition() ?? 0)}
         error={error}
       />
     );
-
     return renderField("seconds", title, control);
   }
 
   function renderEndTimeField() {
     const { error } = formik.getFieldMeta("end_seconds");
-
     const title = intl.formatMessage({ id: "time_end" });
     const control = (
       <>
@@ -300,7 +338,6 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
         )}
       </>
     );
-
     return renderField("end_seconds", title, control);
   }
 
@@ -314,22 +351,52 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
         hoverPlacement="right"
       />
     );
-
     return renderField("tag_ids", title, control, fullWidthProps);
   }
 
   function renderPerformersField() {
     const title = intl.formatMessage({ id: "performers" });
     const control = (
-      <PerformerSelect
-        isMulti
-        onSelect={onSetPerformers}
-        values={performers}
-        hoverPlacement="right"
-      />
+      <div>
+        <PerformerSelect
+          isMulti
+          onSelect={onSelectPerformers}
+          values={performerRoles.map((pr) => pr.performer)}
+          hoverPlacement="right"
+        />
+        {performerRoles.length > 0 && (
+          <div className="mt-2">
+            {performerRoles.map((pr) => (
+              <div
+                key={pr.performer.id}
+                className="d-flex align-items-center mb-1 gap-2"
+              >
+                <span className="flex-grow-1">{pr.performer.name}</span>
+                <Form.Select
+                  size="sm"
+                  style={{ width: "auto" }}
+                  value={pr.role ?? ""}
+                  onChange={(e) =>
+                    onSetRole(
+                      pr.performer.id,
+                      (e.target.value as GQL.SceneMarkerPerformerRole) || null
+                    )
+                  }
+                >
+                  <option value="">No role</option>
+                  {ROLE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Form.Select>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     );
-
-    return renderField("performer_ids", title, control, fullWidthProps);
+    return renderField("performers", title, control, fullWidthProps);
   }
 
   return (
