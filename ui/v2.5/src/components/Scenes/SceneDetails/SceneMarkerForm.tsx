@@ -372,11 +372,12 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
                 className="d-flex align-items-center mb-1 gap-2"
               >
                 <span className="flex-grow-1">{pr.performer.name}</span>
-                <Form.Select
+                <Form.Control
+                  as="select"
                   size="sm"
                   style={{ width: "auto" }}
                   value={pr.role ?? ""}
-                  onChange={(e) =>
+                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
                     onSetRole(
                       pr.performer.id,
                       (e.target.value as GQL.SceneMarkerPerformerRole) || null
@@ -389,7 +390,7 @@ export const SceneMarkerForm: React.FC<ISceneMarkerForm> = ({
                       {opt.label}
                     </option>
                   ))}
-                </Form.Select>
+                </Form.Control>
               </div>
             ))}
           </div>
